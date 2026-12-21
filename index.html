@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>1秒の決断 - 高速デッキ構築バトル</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background-color: #050811;
+      color: #f8fafc;
+      font-family: 'M PLUS 1p', sans-serif;
+    }
+
+    #gameContainer {
+      height: 100vh;
+      height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    .font-tech {
+      font-family: 'Orbitron', sans-serif;
+    }
+
+    /* 一人称視点ダンジョン背景 */
+    .dungeon-bg {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 42%, rgba(30, 58, 138, 0.28) 0%, rgba(15, 23, 42, 0.92) 52%, #04060c 100%);
+      transition: background 0.35s ease, box-shadow 0.35s ease;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .dungeon-bg.boss-theme {
+      background: radial-gradient(circle at 50% 42%, rgba(159, 18, 57, 0.4) 0%, rgba(30, 10, 24, 0.94) 55%, #060208 100%);
+      box-shadow: inset 0 0 110px rgba(244, 63, 94, 0.35);
+    }
+
+    .dungeon-bg.reward-theme {
+      background: radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.3) 0%, rgba(202, 138, 4, 0.24) 38%, rgba(6, 12, 20, 0.95) 78%, #04060c 100%);
+      box-shadow: inset 0 0 90px rgba(250, 204, 21, 0.3);
+    }
+
+    .perspective-grid {
+      position: absolute;
+      inset: 0;
+      perspective: 600px;
+      pointer-events: none;
+    }
+
+    .grid-floor {
+      position: absolute;
+      left: -50%;
+      right: -50%;
+      bottom: -22%;
+      height: 75%;
+      background-image:
+        linear-gradient(to right, rgba(34, 211, 238, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(34, 211, 238, 0.14) 1px, transparent 1px);
+      background-size: 64px 64px;
+      transform: rotateX(68deg);
+      transform-origin: center top;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.85) 60%, rgba(0,0,0,0) 100%);
+    }
+
+    .grid-ceiling {
+      position: absolute;
+      left: -50%;
+      right: -50%;
+      top: -22%;
+      height: 60%;
+      background-image:
+        linear-gradient(to right, rgba(168, 85, 247, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(168, 85, 247, 0.08) 1px, transparent 1px);
+      background-size: 72px 72px;
+      transform: rotateX(-68deg);
+      transform-origin: center bottom;
+      mask-image: linear-gradient(to top, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.6) 65%, rgba(0,0,0,0) 100%);
+    }
+
+    /* カードスタイル */
+    .action-card {
+      transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.12s ease, opacity 0.15s ease;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .action-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, transparent 42%, rgba(0,0,0,0.28) 100%);
+      pointer-events: none;
+    }
+
+    .action-card:hover:not(:disabled) {
+      transform: scale(1.04) translateY(-4px);
+    }
+
+    .action-card:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .card-attack {
+      background: linear-gradient(160deg, rgba(127, 29, 29, 0.92), rgba(24, 10, 16, 0.96));
+      border: 2px solid #f43f5e;
+      box-shadow: 0 0 22px rgba(244, 63, 94, 0.35), inset 0 0 16px rgba(244, 63, 94, 0.16);
+    }
+
+    .card-shield {
+      background: linear-gradient(160deg, rgba(30, 58, 138, 0.92), rgba(10, 16, 32, 0.96));
+      border: 2px solid #3b82f6;
+      box-shadow: 0 0 22px rgba(59, 130, 246, 0.35), inset 0 0 16px rgba(59, 130, 246, 0.16);
+    }
+
+    .card-heal {
+      background: linear-gradient(160deg, rgba(6, 95, 70, 0.92), rgba(8, 22, 18, 0.96));
+      border: 2px solid #10b981;
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.35), inset 0 0 16px rgba(16, 185, 129, 0.16);
+    }
+
+    .card-counter {
+      background: linear-gradient(160deg, rgba(161, 98, 7, 0.92), rgba(28, 18, 8, 0.96));
+      border: 2px solid #facc15;
+      box-shadow: 0 0 22px rgba(250, 204, 21, 0.35), inset 0 0 16px rgba(250, 204, 21, 0.16);
+    }
+
+    .card-vamp {
+      background: linear-gradient(160deg, rgba(136, 19, 55, 0.92), rgba(28, 8, 24, 0.96));
+      border: 2px solid #ec4899;
+      box-shadow: 0 0 22px rgba(236, 72, 153, 0.35), inset 0 0 16px rgba(236, 72, 153, 0.16);
+    }
+
+    .card-pierce {
+      background: linear-gradient(160deg, rgba(88, 28, 135, 0.92), rgba(18, 10, 28, 0.96));
+      border: 2px solid #c084fc;
+      box-shadow: 0 0 22px rgba(192, 132, 252, 0.35), inset 0 0 16px rgba(192, 132, 252, 0.16);
+    }
+
+    .card-hybrid {
+      background: linear-gradient(160deg, rgba(15, 118, 110, 0.92), rgba(15, 23, 42, 0.96));
+      border: 2px solid #2dd4bf;
+      box-shadow: 0 0 22px rgba(45, 212, 191, 0.35), inset 0 0 16px rgba(45, 212, 191, 0.16);
+    }
+
+    .card-reward-frame {
+      border: 3px solid #facc15 !important;
+      box-shadow: 0 0 28px rgba(250, 204, 21, 0.55), inset 0 0 18px rgba(16, 185, 129, 0.25) !important;
+    }
+
+    /* ボスオーラ */
+    @keyframes boss-pulse {
+      0%, 100% { filter: drop-shadow(0 0 22px rgba(244, 63, 94, 0.85)); transform: translateY(0px) scale(1); }
+      50% { filter: drop-shadow(0 0 38px rgba(244, 63, 94, 1)); transform: translateY(-9px) scale(1.03); }
+    }
+
+    .boss-aura {
+      animation: boss-pulse 2.2s ease-in-out infinite !important;
+    }
+
+    /* アニメーション */
+    @keyframes float-enemy {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-7px) scale(1.015); }
+    }
+
+    .enemy-idle {
+      animation: float-enemy 3s ease-in-out infinite;
+    }
+
+    .enemy-defeated {
+      filter: grayscale(1) brightness(0.42) contrast(1.1);
+      transform: rotate(-8deg) scale(0.9);
+      transition: all 0.25s ease-out;
+      animation: none !important;
+    }
+
+    @keyframes defeat-x-pop {
+      0% { opacity: 0; transform: scale(2.1) rotate(-18deg); }
+      45% { opacity: 1; transform: scale(0.94) rotate(0deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    .defeat-x-anim {
+      animation: defeat-x-pop 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+    }
+
+    @keyframes screen-shake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-8px, 6px); }
+      40% { transform: translate(8px, -6px); }
+      60% { transform: translate(-6px, -4px); }
+      80% { transform: translate(6px, 4px); }
+    }
+
+    .shake-active {
+      animation: screen-shake 0.24s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    @keyframes enemy-hit {
+      0% { filter: brightness(1); transform: scale(1); }
+      25% { filter: brightness(2.6) drop-shadow(0 0 24px #f43f5e); transform: scale(0.92) translateX(8px); }
+      55% { filter: brightness(1.6); transform: scale(1.04) translateX(-8px); }
+      100% { filter: brightness(1); transform: scale(1); }
+    }
+
+    .enemy-hit-anim {
+      animation: enemy-hit 0.26s ease-out;
+    }
+
+    @keyframes damage-float {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.85); }
+      25% { opacity: 1; transform: translate(-50%, -22px) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -72px) scale(0.95); }
+    }
+
+    .damage-number {
+      animation: damage-float 0.78s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+      pointer-events: none;
+    }
+
+    @keyframes slash-fx {
+      0% { opacity: 0; transform: translate(-50%, -50%) rotate(-35deg) scaleX(0.1); }
+      30% { opacity: 1; transform: translate(-50%, -50%) rotate(-35deg) scaleX(1.25); }
+      100% { opacity: 0; transform: translate(-50%, -50%) rotate(-35deg) scaleX(1.45); }
+    }
+
+    .slash-effect {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 240px;
+      height: 12px;
+      background: linear-gradient(90deg, transparent, #fff, #f43f5e, #fff, transparent);
+      box-shadow: 0 0 24px #f43f5e;
+      border-radius: 999px;
+      animation: slash-fx 0.24s ease-out forwards;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    .slash-gold {
+      background: linear-gradient(90deg, transparent, #fff, #facc15, #fff, transparent);
+      box-shadow: 0 0 28px #facc15;
+    }
+
+    .slash-purple {
+      background: linear-gradient(90deg, transparent, #fff, #c084fc, #fff, transparent);
+      box-shadow: 0 0 28px #c084fc;
+    }
+
+    @keyframes timer-flash {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .timer-danger {
+      animation: timer-flash 0.16s infinite;
+    }
+
+    @keyframes banner-pop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.75); }
+      20% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+      80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.08); }
+    }
+
+    .center-banner {
+      animation: banner-pop 0.68s ease-out forwards;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* タッチ端末ではキーボードヒントを自動非表示 */
+    @media (hover: none) and (pointer: coarse) {
+      .key-hint {
+        display: none !important;
+      }
+    }
+
+    /* スマホ縦持ちレイアウト：中央に敵＆HP、下部親指ゾーンに左右カード */
+    @media (max-width: 768px) and (orientation: portrait) {
+      #battleMain {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr auto;
+        align-items: end;
+        gap: 0.5rem;
+        padding: 0.25rem 0.65rem 0.4rem;
+      }
+      #enemyArea {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        height: 100%;
+        justify-content: center;
+      }
+      #leftCardSlot {
+        grid-column: 1;
+        grid-row: 2;
+        width: 100% !important;
+        max-width: none !important;
+      }
+      #rightCardSlot {
+        grid-column: 2;
+        grid-row: 2;
+        width: 100% !important;
+        max-width: none !important;
+      }
+      #leftCardBtn, #rightCardBtn {
+        min-height: 150px !important;
+        padding: 0.65rem 0.5rem !important;
+      }
+      #enemySpriteWrap {
+        width: 6.8rem !important;
+        height: 6.8rem !important;
+      }
+    }
+
+    /* スマホ横持ちコンパクトレイアウト */
+    @media (max-height: 520px) {
+      #enemySpriteWrap {
+        width: 5.5rem !important;
+        height: 5.5rem !important;
+      }
+      #leftCardBtn, #rightCardBtn {
+        min-height: 140px !important;
+        padding: 0.5rem !important;
+      }
+      #enemyIntentBox {
+        padding: 0.25rem 0.6rem !important;
+        margin-bottom: 0.25rem !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 背景レイヤー -->
+  <div id="dungeonBg" class="dungeon-bg">
+    <div class="perspective-grid">
+      <div class="grid-ceiling"></div>
+      <div class="grid-floor"></div>
+    </div>
+  </div>
+
+  <!-- 画面フラッシュ演出 -->
+  <div id="damageFlash" class="fixed inset-0 bg-rose-600/35 pointer-events-none opacity-0 transition-opacity duration-150 z-40"></div>
+  <div id="healFlash" class="fixed inset-0 bg-emerald-500/25 pointer-events-none opacity-0 transition-opacity duration-150 z-40"></div>
+  <div id="shieldFlash" class="fixed inset-0 bg-blue-500/25 pointer-events-none opacity-0 transition-opacity duration-150 z-40"></div>
+  <div id="parryFlash" class="fixed inset-0 bg-yellow-400/30 pointer-events-none opacity-0 transition-opacity duration-150 z-40"></div>
+
+  <!-- メインゲームコンテナ (100vw x 100dvh) -->
+  <div id="gameContainer" class="relative z-10 w-screen h-screen flex flex-col justify-between overflow-hidden">
+
+    <!-- トップUI: 左上Wave / 中央1秒タイマー / 右上デッキ＆サウンド -->
+    <header class="w-full px-3 sm:px-6 pt-2.5 sm:pt-3 pb-1 flex items-start justify-between gap-2 shrink-0 z-20">
+      <!-- 左上: Wave & フェーズ -->
+      <div class="flex flex-col sm:flex-row items-start sm:items-center gap-1.5">
+        <div id="stageBadge" class="font-tech text-xs sm:text-sm font-black px-2.5 py-1 rounded-lg bg-slate-900/90 border border-cyan-500/50 text-cyan-300 shadow whitespace-nowrap">
+          WAVE 1/10
+        </div>
+        <div id="phaseBadge" class="text-[11px] sm:text-xs font-black px-2 py-1 rounded-lg bg-rose-950/90 text-rose-300 border border-rose-500/40 whitespace-nowrap">
+          BATTLE
+        </div>
+      </div>
+
+      <!-- 上部中央: 1.00秒カウントダウンタイマー -->
+      <div class="flex-1 max-w-md flex flex-col items-center">
+        <div class="w-full flex items-baseline justify-between px-1 mb-0.5">
+          <span id="timerLabel" class="text-[10px] sm:text-xs font-tech tracking-wider text-cyan-300 font-bold">DECISION TIME</span>
+          <span id="timerText" class="font-tech text-xl sm:text-3xl font-black text-white tabular-nums drop-shadow-[0_0_12px_rgba(34,211,238,0.8)]">1.00s</span>
+        </div>
+        <div class="w-full h-3 sm:h-3.5 bg-slate-900/90 rounded-full border border-slate-700 overflow-hidden shadow-inner">
+          <div id="timerBar" class="h-full rounded-full bg-gradient-to-r from-cyan-400 to-sky-300 transition-none" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- 右上: デッキ確認 & サウンド切替 -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="deckBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-purple-500/50 hover:border-purple-400 text-slate-100 flex items-center gap-1.5 transition cursor-pointer" title="デッキ確認（一時停止）">
+          <span class="text-sm sm:text-base">🃏</span>
+          <span id="deckCountText" class="font-tech text-xs sm:text-sm font-black text-purple-200">9枚</span>
+        </button>
+        <button id="muteBtn" class="p-1.5 sm:p-2 rounded-lg bg-slate-900/90 border border-slate-700 hover:border-cyan-400 text-slate-200 transition cursor-pointer" title="サウンド切替">
+          <span id="muteIcon" class="text-sm sm:text-base leading-none">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- メインバトルエリア (左カード | 中央:敵＆自分HP | 右カード) -->
+    <main id="battleMain" class="relative flex-1 w-full flex items-center justify-between px-2 sm:px-5 lg:px-10 gap-2 sm:gap-4 min-h-0">
+
+      <!-- 左カードスロット -->
+      <div id="leftCardSlot" class="w-[30%] sm:w-[27%] lg:w-[24%] max-w-[270px] flex flex-col items-center justify-center z-20">
+        <div id="leftRewardBadge" class="hidden mb-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-yellow-400 to-emerald-400 text-slate-950 text-[10px] sm:text-xs font-black tracking-wide shadow-lg whitespace-nowrap">
+          ★ 報酬：デッキに追加
+        </div>
+        <div class="key-hint mb-1 px-2.5 py-0.5 rounded-full bg-slate-900/85 border border-slate-600/70 text-[10px] sm:text-xs font-tech text-slate-300">
+          [A / ←]
+        </div>
+        <button id="leftCardBtn" disabled class="action-card card-attack w-full min-h-[175px] sm:min-h-[245px] lg:min-h-[275px] rounded-2xl p-2.5 sm:p-4 flex flex-col items-center justify-between text-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed">
+          <span class="text-xs text-slate-400">待機中</span>
+        </button>
+      </div>
+
+      <!-- 中央: 敵エリア + 敵HP + 自分HP (視線集中レイアウト) -->
+      <div id="enemyArea" class="relative flex-1 h-full flex flex-col items-center justify-center min-w-0 z-10">
+
+        <!-- 報酬フェーズ案内バナー -->
+        <div id="rewardHeaderBox" class="hidden mb-2 px-3 sm:px-4 py-1.5 rounded-xl bg-gradient-to-r from-yellow-500/25 via-emerald-500/25 to-yellow-500/25 border-2 border-yellow-400/90 shadow-[0_0_20px_rgba(250,204,21,0.35)] text-center">
+          <div class="text-xs sm:text-sm font-black text-yellow-300 tracking-wider">★ 勝利報酬 ★</div>
+          <div class="text-[11px] sm:text-xs font-bold text-emerald-100">1秒以内に1枚選んでデッキに追加！</div>
+        </div>
+
+        <!-- 敵の次の行動（インテント＋短い対処ヒント） -->
+        <div id="enemyIntentBox" class="mb-1.5 sm:mb-2 px-3 sm:px-4 py-1.5 rounded-xl bg-slate-950/92 border border-rose-500/70 shadow-[0_0_16px_rgba(244,63,94,0.3)] flex flex-col items-center gap-0.5 transition-all">
+          <div class="flex items-center gap-1.5">
+            <span id="enemyIntentTag" class="px-1.5 py-0.5 rounded text-[10px] font-black bg-rose-600 text-white tracking-wider">攻撃</span>
+            <span id="enemyIntentIcon" class="text-base sm:text-lg">⚔️</span>
+            <span id="enemyIntentText" class="text-xs sm:text-base font-black text-rose-200 whitespace-nowrap">攻撃 6</span>
+          </div>
+          <div id="enemyIntentSub" class="text-[10px] sm:text-xs font-bold text-slate-300 whitespace-nowrap">防御 or カウンターが有効</div>
+        </div>
+
+        <!-- 敵SVGコンテナ -->
+        <div id="enemySpriteWrap" class="relative w-28 h-28 sm:w-44 sm:h-44 lg:w-52 lg:h-52 flex items-center justify-center enemy-idle">
+          <div id="bossBadge" class="hidden absolute -top-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-rose-600 border border-rose-200 text-[10px] sm:text-xs font-tech font-black text-white tracking-widest shadow-[0_0_14px_rgba(244,63,94,0.9)] z-20 whitespace-nowrap">
+            FINAL BOSS
+          </div>
+          <div id="enemySprite" class="w-full h-full flex items-center justify-center transition-all duration-300"></div>
+          <!-- 撃破時の巨大赤✕オーバーレイ -->
+          <div id="enemyDefeatOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-30">
+            <div class="defeat-x-anim text-[86px] sm:text-[130px] font-black leading-none text-rose-500 drop-shadow-[0_0_24px_rgba(244,63,94,0.95)] select-none">✕</div>
+            <div class="mt-0.5 px-3 py-0.5 rounded-full bg-yellow-400 text-slate-950 font-black text-xs sm:text-sm tracking-widest shadow-lg border border-white/60 whitespace-nowrap">VICTORY</div>
+          </div>
+          <div id="fxLayer" class="absolute inset-0 pointer-events-none"></div>
+        </div>
+
+        <!-- 敵HPバー -->
+        <div class="w-full max-w-[260px] sm:max-w-[310px] mt-1.5 bg-slate-950/90 border border-rose-500/50 rounded-xl p-2 shadow-xl">
+          <div class="flex items-center justify-between text-xs sm:text-sm font-black mb-1">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/50 text-[9px] sm:text-[10px] text-rose-300 font-tech shrink-0">ENEMY</span>
+              <span id="enemyName" class="text-slate-100 truncate">スライム</span>
+              <span id="enemyChargeBadge" class="hidden px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-black whitespace-nowrap">⚡溜め</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="enemyShieldBadge" class="hidden px-1.5 py-0.5 rounded bg-blue-900/90 border border-blue-400 text-[10px] sm:text-xs text-blue-200">🛡️ <span id="enemyShieldVal">0</span></span>
+              <span id="enemyHpText" class="font-tech text-rose-300">18/18</span>
+            </div>
+          </div>
+          <div class="w-full h-2.5 sm:h-3 bg-slate-800 rounded-full overflow-hidden">
+            <div id="enemyHpBar" class="h-full bg-gradient-to-r from-rose-600 to-orange-400 transition-all duration-200" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <!-- プレイヤーHPバー (敵HPのすぐ下に配置) -->
+        <div class="w-full max-w-[260px] sm:max-w-[310px] mt-1.5 bg-slate-950/92 border border-emerald-400/60 rounded-xl p-2 shadow-[0_0_16px_rgba(16,185,129,0.2)]">
+          <div class="flex items-center justify-between text-xs sm:text-sm font-black mb-1">
+            <div class="flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-400/50 text-[9px] sm:text-[10px] text-emerald-300 font-tech">YOUR HP</span>
+              <span id="playerShieldBadge" class="hidden px-1.5 py-0.5 rounded bg-blue-900/90 border border-blue-400 text-[10px] sm:text-xs font-bold text-blue-200">
+                🛡️ <span id="playerShieldVal">0</span>
+              </span>
+            </div>
+            <span id="playerHpText" class="font-tech text-emerald-300">80/80</span>
+          </div>
+          <div class="w-full h-2.5 sm:h-3 bg-slate-800 rounded-full overflow-hidden">
+            <div id="playerHpBar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-200" style="width: 100%;"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 右カードスロット -->
+      <div id="rightCardSlot" class="w-[30%] sm:w-[27%] lg:w-[24%] max-w-[270px] flex flex-col items-center justify-center z-20">
+        <div id="rightRewardBadge" class="hidden mb-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-yellow-400 to-emerald-400 text-slate-950 text-[10px] sm:text-xs font-black tracking-wide shadow-lg whitespace-nowrap">
+          ★ 報酬：デッキに追加
+        </div>
+        <div class="key-hint mb-1 px-2.5 py-0.5 rounded-full bg-slate-900/85 border border-slate-600/70 text-[10px] sm:text-xs font-tech text-slate-300">
+          [D / →]
+        </div>
+        <button id="rightCardBtn" disabled class="action-card card-shield w-full min-h-[175px] sm:min-h-[245px] lg:min-h-[275px] rounded-2xl p-2.5 sm:p-4 flex flex-col items-center justify-between text-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed">
+          <span class="text-xs text-slate-400">待機中</span>
+        </button>
+      </div>
+
+      <!-- 中央アナウンスバナー -->
+      <div id="centerBannerLayer" class="absolute inset-0 pointer-events-none z-40"></div>
+    </main>
+
+    <!-- ボトムUI: 戦闘ログ -->
+    <footer class="w-full px-3 sm:px-6 pb-2.5 pt-1 flex items-center justify-center shrink-0 z-20">
+      <div id="miniLog" class="w-full max-w-xl text-center px-4 py-1.5 rounded-full bg-slate-900/85 border border-slate-700/70 text-[11px] sm:text-xs font-bold text-slate-200 truncate">
+        1秒以内に左右のカードを選択！Wave 10「深淵の魔王」を撃破せよ
+      </div>
+    </footer>
+  </div>
+
+  <!-- タイトル画面オーバーレイ -->
+  <div id="titleOverlay" class="fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center overflow-y-auto no-scrollbar">
+    <div class="max-w-lg w-full flex flex-col items-center my-auto">
+      <div class="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/50 text-cyan-300 text-xs font-tech tracking-widest mb-2.5">
+        10-WAVE HIGH-SPEED DECK BATTLE
+      </div>
+      <h1 class="text-4xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_0_24px_rgba(34,211,238,0.65)] mb-2.5">
+        1秒の決断
+      </h1>
+      <p class="text-xs sm:text-base text-slate-300 mb-4 leading-relaxed">
+        敵の行動を見て、<span class="text-cyan-300 font-bold">1.00秒以内</span>に左右のカードを選択。<br />
+        Wave 10 のボス「<span class="text-rose-400 font-bold">深淵の魔王</span>」を撃破せよ！
+      </p>
+
+      <div class="w-full grid grid-cols-2 gap-2 mb-6 text-[11px] sm:text-xs text-left">
+        <div class="p-2.5 rounded-xl bg-slate-900/85 border border-blue-500/40">
+          <div class="font-black text-blue-300 mb-0.5">🛡️ 防御</div>
+          <div class="text-slate-300">大シールドで強撃や吸血を防ぐ</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-900/85 border border-yellow-500/40">
+          <div class="font-black text-yellow-300 mb-0.5">⚡ カウンター</div>
+          <div class="text-slate-300">防いだダメージ×倍率で反撃</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-900/85 border border-purple-500/40">
+          <div class="font-black text-purple-300 mb-0.5">💥 貫通斬り</div>
+          <div class="text-slate-300">敵のガードを無視して攻撃</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-900/85 border border-pink-500/40">
+          <div class="font-black text-pink-300 mb-0.5">🩸 吸血斬り</div>
+          <div class="text-slate-300">与えたHPダメージ分を回復</div>
+        </div>
+      </div>
+
+      <button id="startBtn" class="w-full max-w-xs py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-xl tracking-wider shadow-[0_0_30px_rgba(34,211,238,0.5)] transform transition hover:scale-105 active:scale-95 cursor-pointer">
+        GAME START
+      </button>
+    </div>
+  </div>
+
+  <!-- ゲームオーバー画面オーバーレイ -->
+  <div id="gameOverOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+    <div class="max-w-md w-full bg-slate-900/90 border border-rose-500/50 rounded-3xl p-6 sm:p-8 shadow-2xl">
+      <div class="text-rose-400 font-tech text-sm tracking-widest mb-1">SIGNAL LOST</div>
+      <h2 class="text-3xl sm:text-4xl font-black text-white mb-6">GAME OVER</h2>
+
+      <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-7">
+        <div class="bg-slate-950/80 rounded-xl p-3 border border-slate-800">
+          <div class="text-[10px] text-slate-400 mb-1">撃破数</div>
+          <div id="statStages" class="font-tech text-xl font-black text-cyan-300">0/10</div>
+        </div>
+        <div class="bg-slate-950/80 rounded-xl p-3 border border-slate-800">
+          <div class="text-[10px] text-slate-400 mb-1">総ターン</div>
+          <div id="statTurns" class="font-tech text-xl font-black text-purple-300">0</div>
+        </div>
+        <div class="bg-slate-950/80 rounded-xl p-3 border border-slate-800">
+          <div class="text-[10px] text-slate-400 mb-1">最速反応</div>
+          <div id="statFastest" class="font-tech text-lg font-black text-yellow-300">--</div>
+        </div>
+      </div>
+
+      <button id="retryBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-400 hover:to-orange-400 text-white font-black text-lg tracking-wider shadow-[0_0_24px_rgba(244,63,94,0.45)] transition hover:scale-105 active:scale-95 cursor-pointer">
+        RETRY
+      </button>
+    </div>
+  </div>
+
+  <!-- ゲームクリア画面オーバーレイ (Wave 10 ボス撃破) -->
+  <div id="gameClearOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6 text-center">
+    <div class="max-w-xl w-full max-h-[90vh] bg-gradient-to-b from-slate-900 via-slate-900 to-emerald-950/70 border-2 border-yellow-400/80 rounded-3xl p-5 sm:p-7 shadow-[0_0_50px_rgba(250,204,21,0.35)] flex flex-col">
+      <div class="text-yellow-300 font-tech text-xs sm:text-sm tracking-widest mb-1">ABYSS LORD DEFEATED</div>
+      <h2 class="text-3xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-emerald-300 to-cyan-300 mb-4">
+        GAME CLEAR!!
+      </h2>
+
+      <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-4">
+        <div class="bg-slate-950/80 rounded-xl p-2.5 border border-emerald-500/40">
+          <div class="text-[10px] text-slate-400 mb-0.5">クリア時HP</div>
+          <div id="clearHp" class="font-tech text-lg sm:text-xl font-black text-emerald-300">80/80</div>
+        </div>
+        <div class="bg-slate-950/80 rounded-xl p-2.5 border border-cyan-500/40">
+          <div class="text-[10px] text-slate-400 mb-0.5">総ターン数</div>
+          <div id="clearTurns" class="font-tech text-lg sm:text-xl font-black text-cyan-300">0</div>
+        </div>
+        <div class="bg-slate-950/80 rounded-xl p-2.5 border border-yellow-500/40">
+          <div class="text-[10px] text-slate-400 mb-0.5">最速反応</div>
+          <div id="clearFastest" class="font-tech text-lg sm:text-xl font-black text-yellow-300">--</div>
+        </div>
+      </div>
+
+      <div class="text-left text-xs font-bold text-slate-300 mb-1.5">最終デッキ (<span id="clearDeckCount">0</span>枚)</div>
+      <div id="clearDeckGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 overflow-y-auto no-scrollbar max-h-44 mb-5 p-1 bg-slate-950/60 rounded-xl border border-slate-800"></div>
+
+      <button id="clearRetryBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-yellow-400 to-emerald-400 hover:from-yellow-300 hover:to-emerald-300 text-slate-950 font-black text-lg tracking-wider shadow-[0_0_24px_rgba(250,204,21,0.45)] transition hover:scale-105 active:scale-95 cursor-pointer">
+        もう一度プレイ (RETRY)
+      </button>
+    </div>
+  </div>
+
+  <!-- デッキ確認モーダル（一時停止） -->
+  <div id="deckModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl max-h-[80vh] bg-slate-900 border border-purple-500/50 rounded-2xl p-4 sm:p-6 flex flex-col">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-black text-white">現在のデッキ (<span id="modalDeckCount">0</span>枚)</h3>
+        <button id="closeDeckBtn" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-bold text-slate-200 cursor-pointer">閉じる</button>
+      </div>
+      <div id="deckListGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto no-scrollbar pr-1"></div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       1秒の決断 - 高速ターン制デッキ構築バトル (全10Wave / スマホ完全対応)
+       ===================================================================== */
+
+    // --- 1. 安全なWeb Audio APIサウンドエンジン ---
+    const Sound = {
+      ctx: null,
+      muted: false,
+      init() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        } catch (e) {}
+      },
+      tone(freq, duration, type = 'sine', gainVal = 0.11, endFreq = null) {
+        if (this.muted) return;
+        try {
+          if (!this.ctx) this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+          }
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {}
+      },
+      slash() {
+        this.tone(520, 0.12, 'sawtooth', 0.11, 90);
+        this.tone(240, 0.14, 'square', 0.07, 60);
+      },
+      pierce() {
+        this.tone(880, 0.1, 'sawtooth', 0.11, 140);
+        this.tone(420, 0.16, 'triangle', 0.11, 70);
+      },
+      shield() {
+        this.tone(330, 0.14, 'triangle', 0.12, 660);
+        this.tone(520, 0.16, 'sine', 0.09, 440);
+      },
+      parry() {
+        this.tone(1200, 0.22, 'triangle', 0.16, 620);
+        this.tone(880, 0.25, 'sine', 0.13, 1760);
+      },
+      whiff() {
+        this.tone(220, 0.12, 'sine', 0.08, 120);
+      },
+      heal() {
+        this.tone(440, 0.12, 'sine', 0.1, 660);
+        setTimeout(() => this.tone(660, 0.18, 'sine', 0.1, 880), 80);
+      },
+      enemyHit() {
+        this.tone(180, 0.18, 'sawtooth', 0.14, 55);
+      },
+      timeout() {
+        this.tone(150, 0.25, 'sawtooth', 0.16, 110);
+        setTimeout(() => this.tone(120, 0.22, 'square', 0.12, 80), 90);
+      },
+      select() {
+        this.tone(880, 0.06, 'sine', 0.08, 1120);
+      },
+      tick() {
+        this.tone(1100, 0.03, 'triangle', 0.035);
+      },
+      victory() {
+        [523, 659, 784, 1046].forEach((f, i) => {
+          setTimeout(() => this.tone(f, 0.15, 'triangle', 0.1), i * 70);
+        });
+      },
+      bossAppear() {
+        this.tone(110, 0.45, 'sawtooth', 0.16, 55);
+        setTimeout(() => this.tone(146, 0.4, 'square', 0.12, 73), 140);
+      },
+      gameClear() {
+        [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => {
+          setTimeout(() => this.tone(f, 0.22, 'triangle', 0.13), i * 95);
+        });
+      }
+    };
+
+    // --- 2. ゲーム定数・カード定義 ---
+    const PLAYER_MAX_HP = 80;
+    const VICTORY_HEAL = 14;
+
+    const CARD_LIBRARY = {
+      // 初期デッキ (9枚)
+      slash: {
+        id: 'slash', name: '斬撃', type: 'attack', badge: '攻撃', icon: '⚔️',
+        desc: 'ダメージ 9', effect: { dmg: 9 }
+      },
+      heavy_slash: {
+        id: 'heavy_slash', name: '強撃', type: 'attack', badge: '攻撃', icon: '🗡️',
+        desc: 'ダメージ 14', effect: { dmg: 14 }
+      },
+      pierce_slash: {
+        id: 'pierce_slash', name: '貫通斬り', type: 'pierce', badge: '貫通', icon: '💥',
+        desc: '貫通 10', effect: { dmg: 10, pierce: true }
+      },
+      vamp_slash: {
+        id: 'vamp_slash', name: '吸血斬り', type: 'vamp', badge: '吸血', icon: '🩸',
+        desc: '吸血 8', effect: { dmg: 8, vamp: true }
+      },
+      guard: {
+        id: 'guard', name: '防御', type: 'shield', badge: '防御', icon: '🛡️',
+        desc: 'シールド +15', effect: { shield: 15 }
+      },
+      counter: {
+        id: 'counter', name: 'カウンター', type: 'counter', badge: 'カウンター', icon: '⚡',
+        desc: '盾+7 / 1.5倍反撃', effect: { shield: 7, counterMul: 1.5 }
+      },
+      first_aid: {
+        id: 'first_aid', name: '応急手当', type: 'heal', badge: '回復', icon: '🧪',
+        desc: 'HP +12', effect: { heal: 12 }
+      },
+
+      // 報酬カードプール (12種)
+      goken: {
+        id: 'goken', name: '剛剣', type: 'attack', badge: '攻撃', icon: '🔥',
+        desc: 'ダメージ 18', effect: { dmg: 18 }
+      },
+      hissatsu: {
+        id: 'hissatsu', name: '必殺斬り', type: 'attack', badge: '攻撃', icon: '⚔️',
+        desc: 'ダメージ 22', effect: { dmg: 22 }
+      },
+      armor_crush: {
+        id: 'armor_crush', name: '装甲砕き', type: 'pierce', badge: '貫通', icon: '☄️',
+        desc: '貫通 15', effect: { dmg: 15, pierce: true }
+      },
+      great_vamp: {
+        id: 'great_vamp', name: '大吸血斬り', type: 'vamp', badge: '吸血', icon: '🦇',
+        desc: '吸血 12', effect: { dmg: 12, vamp: true }
+      },
+      big_guard: {
+        id: 'big_guard', name: '大盾', type: 'shield', badge: '防御', icon: '🏰',
+        desc: 'シールド +22', effect: { shield: 22 }
+      },
+      iron_wall: {
+        id: 'iron_wall', name: '鉄壁', type: 'shield', badge: '防御', icon: '🧱',
+        desc: 'シールド +26', effect: { shield: 26 }
+      },
+      mikiri: {
+        id: 'mikiri', name: '見切り', type: 'counter', badge: 'カウンター', icon: '👁️',
+        desc: '盾+10 / 1.5倍反撃', effect: { shield: 10, counterMul: 1.5 }
+      },
+      thorn_stance: {
+        id: 'thorn_stance', name: '茨の構え', type: 'counter', badge: 'カウンター', icon: '🌹',
+        desc: '盾+7 / 2倍反撃', effect: { shield: 7, counterMul: 2 }
+      },
+      great_heal: {
+        id: 'great_heal', name: '大回復', type: 'heal', badge: '回復', icon: '💚',
+        desc: 'HP +18', effect: { heal: 18 }
+      },
+      warrior_stance: {
+        id: 'warrior_stance', name: '戦士の構え', type: 'hybrid', badge: '攻防', icon: '⚔️',
+        desc: 'ダメ 9 ＋ 盾+10', effect: { dmg: 9, shield: 10 }
+      },
+      pierce_combo: {
+        id: 'pierce_combo', name: '貫通連撃', type: 'pierce', badge: '貫通', icon: '⚡',
+        desc: '貫通 13 ＋ 盾+5', effect: { dmg: 13, pierce: true, shield: 5 }
+      },
+      holy_light: {
+        id: 'holy_light', name: '聖なる光', type: 'hybrid', badge: '守癒', icon: '✨',
+        desc: 'HP +10 ＋ 盾+10', effect: { heal: 10, shield: 10 }
+      }
+    };
+
+    const STARTER_DECK_IDS = [
+      'slash', 'heavy_slash', 'pierce_slash', 'vamp_slash',
+      'guard', 'guard',
+      'counter', 'counter',
+      'first_aid'
+    ];
+
+    const REWARD_POOL_IDS = [
+      'goken', 'hissatsu', 'armor_crush', 'great_vamp',
+      'big_guard', 'iron_wall', 'mikiri', 'thorn_stance',
+      'great_heal', 'warrior_stance', 'pierce_combo', 'holy_light'
+    ];
+
+    const HINTS = {
+      attack: '防御 or カウンターが有効',
+      heavy: '防御でしっかりガード！',
+      vamp: '防御で回復を阻止！',
+      guard: '貫通斬り or 回復が有効',
+      charge: '次ターン強撃！今のうちに攻撃'
+    };
+
+    // 全10体の敵ラインナップ（すべて個性的なカスタムSVG）
+    const ENEMIES = [
+      {
+        wave: 1, name: 'スライム', hp: 18, isBoss: false,
+        chargedAction: { type: 'heavy', tag: '強撃', isAttack: true, dmg: 11, icon: '💥', label: '強撃 11', sub: HINTS.heavy },
+        actions: [
+          { prob: 45, type: 'attack', tag: '攻撃', isAttack: true, dmg: 6, icon: '⚔️', label: '攻撃 6', sub: HINTS.attack },
+          { prob: 30, type: 'guard', tag: 'ガード', isAttack: false, shield: 8, icon: '🛡️', label: 'ガード 8', sub: HINTS.guard },
+          { prob: 25, type: 'charge', tag: 'チャージ', isAttack: false, icon: '⚡', label: 'チャージ', sub: HINTS.charge }
+        ],
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full drop-shadow-[0_0_22px_rgba(34,211,238,0.5)]">
+                <path d="M25,115 C25,58 55,30 80,30 C105,30 135,58 135,115 C135,132 115,138 80,138 C45,138 25,132 25,115 Z" fill="#0891b2" stroke="#22d3ee" stroke-width="5"/>
+                <ellipse cx="60" cy="82" rx="10" ry="13" fill="#041826"/>
+                <ellipse cx="100" cy="82" rx="10" ry="13" fill="#041826"/>
+                <circle cx="57" cy="77" r="3.5" fill="#fff"/>
+                <circle cx="97" cy="77" r="3.5" fill="#fff"/>
+                <path d="M68,104 Q80,114 92,104" stroke="#041826" stroke-width="4" fill="none" stroke-linecap="round"/>
+              </svg>`
+      },
+      {
+        wave: 2, name: 'ブラッドコウモリ', hp: 22, isBoss: false,
+        chargedAction: { type: 'heavy', tag: '強撃', isAttack: true, dmg: 12, icon: '💥', label: '強撃 12', sub: HINTS.heavy },
+        actions: [
+          { prob: 40, type: 'attack', tag: '攻撃', isAttack: true, dmg: 7, icon: '⚔️', label: '攻撃 7', sub: HINTS.attack },
+          { prob: 35, type: 'vamp', tag: '吸血', isAttack: true, dmg: 6, icon: '🩸', label: '吸血 6', sub: HINTS.vamp },
+          { prob: 25, type: 'charge', tag: 'チャージ', isAttack: false, icon: '⚡', label: 'チャージ', sub: HINTS.charge }
+        ],
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full drop-shadow-[0_0_22px_rgba(236,72,153,0.55)]">
+                <path d="M10,72 Q42,32 62,74 Q48,88 30,98 Z" fill="#4c0519" stroke="#ec4899" stroke-width="3.5"/>
+                <path d="M150,72 Q118,32 98,74 Q112,88 130,98 Z" fill="#4c0519" stroke="#ec4899" stroke-width="3.5"/>
+                <ellipse cx="80" cy="80" rx="28" ry="26" fill="#1e1b4b" stroke="#f43f5e" stroke-width="4"/>
+                <polygon points="64,56 70,38 78,56" fill="#1e1b4b" stroke="#f43f5e" stroke-width="3"/>
+                <polygon points="82,56 90,38 96,56" fill="#1e1b4b" stroke="#f43f5e" stroke-width="3"/>
+                <circle cx="70" cy="76" r="4" fill="#facc15"/>
+                <circle cx="90" cy="76" r="4" fill="#facc15"/>
+                <path d="M72,92 L76,99 L80,92 L84,99 L88,92" stroke="#fff" stroke-width="2.5" fill="none"/>
+              </svg>`
+      },
+      {
+        wave: 3, name: 'ゴブリン兵', hp: 26, isBoss: false,
+        chargedAction: null,
+        actions: [
+          { prob: 45, type: 'attack', tag: '攻撃', isAttack: true, dmg: 8, icon: '⚔️', label: '攻撃 8', sub: HINTS.attack },
+          { prob: 30, type: 'guard', tag: 'ガード', isAttack: false, shield: 10, icon: '🛡️', label: 'ガード 10', sub: HINTS.guard },
+          { prob: 25, type: 'heavy', tag: '強撃', isAttack: true, dmg: 13, icon: '💥', label: '強撃 13', sub: HINTS.heavy }
+        ],
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full drop-shadow-[0_0_22px_rgba(34,197,94,0.5)]">
+                <polygon points="22,68 54,56 50,82" fill="#15803d" stroke="#4ade80" stroke-width="3.5"/>
+                <polygon points="138,68 106,56 110,82" fill="#15803d" stroke="#4ade80" stroke-width="3.5"/>
+                <ellipse cx="80" cy="76" rx="34" ry="30" fill="#166534" stroke="#4ade80" stroke-width="4"/>
+                <path d="M46,60 Q80,28 114,60 Z" fill="#475569" stroke="#cbd5e1" stroke-width="3.5"/>
+                <circle cx="67" cy="74" r="5" fill="#fef08a"/>
+                <circle cx="93" cy="74" r="5" fill="#fef08a"/>
+                <circle cx="67" cy="74" r="2" fill="#000"/>
+                <circle cx="93" cy="74" r="2" fill="#000"/>
+                <path d="M64,92 Q80,86 96,92" stroke="#052e16" stroke-width="4" fill="none"/>
+                <rect x="52" y="106" width="56" height="32" rx="8" fill="#3f2e21" stroke="#a16207" stroke-width="3"/>
+              </svg>`
+      },
+      {
+        wave: 4, name: 'スケルトン騎士', hp: 30, isBoss: false,
+        chargedAction: null,
+        actions: [
+          { prob: 35, type: 'attack', tag: '攻撃', isAttack: true, dmg: 9, icon: '⚔️', label: '攻撃 9', sub: HINTS.attack },
+          { prob: 25, type: 'guard', tag: 'ガード', isAttack: false, shield: 12, icon: '🛡️', label: 'ガード 12', sub: HINTS.guard },
+          { prob: 20, type: 'heavy', tag: '強撃', isAttack: true, dmg: 14, icon: '💥', label: '強撃 14', sub: HINTS.heavy },
+          { prob: 20, type: 'vamp', tag: '吸血', isAttack: true, dmg: 7, icon: '🩸', label: '吸血 7', sub: HINTS.vamp }
+        ],
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full drop-shadow-[0_0_22px_rgba(226,232,240,0.45)]">
+                <rect x="52" y="88" width="56" height="48" rx="8" fill="#1e293b" stroke="#94a3b8" stroke-width="4"/>
+                <circle cx="80" cy="58" r="28" fill="#e2e8f0" stroke="#475569" stroke-width="4"/>
+                <ellipse cx="69" cy="56" rx="6" ry="8" fill="#0f172a"/>
+                <ellipse cx="91" cy="56" rx="6" ry="8" fill="#0f172a"/>
+                <circle cx="69" cy="56" r="2.5" fill="#38bdf8"/>
+                <circle cx="91" cy="56" r="2.5" fill="#38bdf8"/>
+                <path d="M68,74 L92,74 M74,70 L74,78 M80,70 L80,78 M86,70 L86,78" stroke="#0f172a" stroke-width="2.5"/>
+                <path d="M24,118 L48,60 L54,64 L30,122 Z" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
+              </svg>`
+      },
+      {
+        wave: 5, name: 'ガーゴイル', hp: 34, isBoss: false,
+        chargedAction: { type: 'heavy', tag: '強撃', isAttack: true, dmg: 16, icon: '💥', label: '強撃 16', sub: HINTS.heavy },
+        actions: [
+          { prob: 35, type: 'attack', tag: '攻撃', isAttack: true, dmg: 10, icon: '⚔️', label: '攻撃 10', sub: HINTS.attack },
+          { prob: 35, type: 'guard', tag: 'ガード', isAttack: false, shield: 14, icon: '🛡️', label: 'ガード 14', sub: HINTS.guard },
+          { prob: 30, type: 'charge', tag: 'チャージ', isAttack: false, icon: '⚡', label: 'チャージ', sub: HINTS.charge }
+        ],
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full drop-shadow-[0_0_24px_rgba(148,163,184,0.55)]">
+                <path d="M12,48 L56,74 L44,114 L18,96 Z" fill="#334155" stroke="#94a3b8" stroke-width="3.5"/>
+                <path d="M148,48 L104,74 L116,114 L142,96 Z" fill="#334155" stroke="#94a3b8" stroke-width="3.5"/>
+                <polygon points="56,42 64,20 74,44" fill="#475569" stroke="#cbd5e1" stroke-width="3"/>
+                <polygon points="104,42 96,20 86,44" fill="#475569" stroke="#cbd5e1" stroke-width="3"/>
+                <path d="M48,54 L80,38 L112,54 L106,134 L54,134 Z" fill="#475569" stroke="#cbd5e1" stroke-width="4"/>
+                <polygon points="60,68 74,74 62,78" fill="#f97316"/>
+                <polygon points="100,68 86,74 98,78" fill="#f97316"/>
+                <path d="M64,96 L72,102 L80,96 L88,102 L96,96" stroke="#0f172a" stroke-width="3.5" fill="none"/>
+              </svg>`
+      },
+      {
+        wave: 6, name: '吸血鬼の従者', hp: 38, isBoss: false,
+        chargedAction: null,
+        actions: [
+          { prob: 30, type: 'attack', tag: '攻撃', isAttack: true, dmg: 11, icon: '⚔️', label: '攻撃 11', sub: HINTS.attack },
+          { prob: 30, type: 'vamp', tag: '吸血', isAttack: true, dmg: 9, icon: '🩸', label: '吸血 9', sub: HINTS.vamp },
+          { prob: 20, type: 'heavy', tag: '強撃', isAttack: true, dmg: 16, icon: '🔥', label: '強撃 16', sub: HINTS.heavy },
+          { prob: 20, type: 'guard', tag: 'ガード', isAttack: false, shield: 12, icon: '🛡️', label: 'ガード 12', sub: HINTS.guard }
+        ],
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full drop-shadow-[0_0_24px_rgba(244,63,94,0.6)]">
+                <path d="M30,140 L44,58 L80,44 L116,58 L130,140 Z" fill="#4c0519" stroke="#f43f5e" stroke-width="4"/>
+                <circle cx="80" cy="54" r="24" fill="#e2e8f0" stroke="#9f1239" stroke-width="3.5"/>
+                <path d="M56,48 Q80,20 104,48 Q90,38 80,46 Q70,38 56,48 Z" fill="#0f172a"/>
+                <circle cx="71" cy="56" r="3.5" fill="#e11d48"/>
+                <circle cx="89" cy="56" r="3.5" fill="#e11d48"/>
+                <path d="M72,68 L76,74 L80,68 L84,74 L88,68" stroke="#9f1239" stroke-width="2.5" fill="none"/>
+              </svg>`
+      },
+      {
+        wave: 7, name: 'アイアンゴーレム', hp: 44, isBoss: false,
+        chargedAction: { type: 'heavy', tag: '強撃', isAttack: true, dmg: 19, icon: '💥', label: '強撃 19', sub: HINTS.heavy },
+        actions: [
+          { prob: 30, type: 'attack', tag: '攻撃', isAttack: true, dmg: 12, icon: '⚔️', label: '攻撃 12', sub: HINTS.attack },
+          { prob: 35, type: 'guard', tag: 'ガード', isAttack: false, shield: 18, icon: '🛡️', label: 'ガード 18', sub: HINTS.guard },
+          { prob: 35, type: 'charge', tag: 'チャージ', isAttack: false, icon: '⚡', label: 'チャージ', sub: HINTS.charge }
+        ],
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full drop-shadow-[0_0_24px_rgba(56,189,248,0.55)]">
+                <polygon points="80,18 122,46 132,126 80,142 28,126 38,46" fill="#334155" stroke="#94a3b8" stroke-width="5"/>
+                <rect x="54" y="46" width="52" height="30" rx="6" fill="#0f172a" stroke="#64748b" stroke-width="3"/>
+                <rect x="64" y="57" width="32" height="8" rx="4" fill="#f97316"/>
+                <circle cx="80" cy="106" r="14" fill="#38bdf8" stroke="#e0f2fe" stroke-width="3"/>
+              </svg>`
+      },
+      {
+        wave: 8, name: '暗黒騎士', hp: 48, isBoss: false,
+        chargedAction: null,
+        actions: [
+          { prob: 30, type: 'attack', tag: '攻撃', isAttack: true, dmg: 13, icon: '⚔️', label: '攻撃 13', sub: HINTS.attack },
+          { prob: 25, type: 'vamp', tag: '吸血', isAttack: true, dmg: 10, icon: '🩸', label: '吸血 10', sub: HINTS.vamp },
+          { prob: 25, type: 'heavy', tag: '強撃', isAttack: true, dmg: 19, icon: '🔥', label: '強撃 19', sub: HINTS.heavy },
+          { prob: 20, type: 'guard', tag: 'ガード', isAttack: false, shield: 15, icon: '🛡️', label: 'ガード 15', sub: HINTS.guard }
+        ],
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full drop-shadow-[0_0_26px_rgba(168,85,247,0.65)]">
+                <path d="M40,140 L50,84 L110,84 L120,140 Z" fill="#1e1b4b" stroke="#a855f7" stroke-width="4"/>
+                <rect x="52" y="34" width="56" height="48" rx="12" fill="#0f172a" stroke="#c084fc" stroke-width="4"/>
+                <path d="M42,40 L54,20 L62,40 Z" fill="#a855f7"/>
+                <path d="M118,40 L106,20 L98,40 Z" fill="#a855f7"/>
+                <rect x="62" y="54" width="36" height="8" rx="4" fill="#020617"/>
+                <circle cx="72" cy="58" r="3.5" fill="#e879f9"/>
+                <circle cx="88" cy="58" r="3.5" fill="#e879f9"/>
+              </svg>`
+      },
+      {
+        wave: 9, name: 'カオスドラゴン', hp: 54, isBoss: false,
+        chargedAction: { type: 'heavy', tag: '強撃', isAttack: true, dmg: 22, icon: '🔥', label: '強撃 22', sub: HINTS.heavy },
+        actions: [
+          { prob: 25, type: 'attack', tag: '攻撃', isAttack: true, dmg: 14, icon: '⚔️', label: '攻撃 14', sub: HINTS.attack },
+          { prob: 30, type: 'charge', tag: 'チャージ', isAttack: false, icon: '⚡', label: 'チャージ', sub: HINTS.charge },
+          { prob: 25, type: 'vamp', tag: '吸血', isAttack: true, dmg: 11, icon: '🩸', label: '吸血 11', sub: HINTS.vamp },
+          { prob: 20, type: 'guard', tag: 'ガード', isAttack: false, shield: 16, icon: '🛡️', label: 'ガード 16', sub: HINTS.guard }
+        ],
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full drop-shadow-[0_0_28px_rgba(249,115,22,0.7)]">
+                <path d="M12,40 L54,66 L36,118 L14,88 Z" fill="#7c2d12" stroke="#fb923c" stroke-width="3.5"/>
+                <path d="M148,40 L106,66 L124,118 L146,88 Z" fill="#7c2d12" stroke="#fb923c" stroke-width="3.5"/>
+                <polygon points="44,36 58,14 70,42" fill="#ea580c" stroke="#fed7aa" stroke-width="3"/>
+                <polygon points="116,36 102,14 90,42" fill="#ea580c" stroke="#fed7aa" stroke-width="3"/>
+                <path d="M44,58 L80,34 L116,58 L104,132 L80,144 L56,132 Z" fill="#431407" stroke="#f97316" stroke-width="4.5"/>
+                <polygon points="58,72 74,78 62,84" fill="#fef08a"/>
+                <polygon points="102,72 86,78 98,84" fill="#fef08a"/>
+                <path d="M60,108 L70,118 L80,108 L90,118 L100,108" stroke="#fed7aa" stroke-width="4" fill="none"/>
+              </svg>`
+      },
+      {
+        wave: 10, name: '深淵の魔王', hp: 66, isBoss: true,
+        chargedAction: { type: 'heavy', tag: '滅びの一撃', isAttack: true, dmg: 24, icon: '☠️', label: '強撃 24', sub: HINTS.heavy },
+        actions: [
+          { prob: 25, type: 'attack', tag: '攻撃', isAttack: true, dmg: 15, icon: '⚔️', label: '攻撃 15', sub: HINTS.attack },
+          { prob: 25, type: 'vamp', tag: '吸血', isAttack: true, dmg: 12, icon: '🩸', label: '吸血 12', sub: HINTS.vamp },
+          { prob: 20, type: 'guard', tag: 'ガード', isAttack: false, shield: 18, icon: '🛡️', label: 'ガード 18', sub: HINTS.guard },
+          { prob: 30, type: 'charge', tag: 'チャージ', isAttack: false, icon: '⚡', label: 'チャージ', sub: HINTS.charge }
+        ],
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full">
+                <path d="M18,22 L52,54 L36,12 Z" fill="#9f1239" stroke="#f43f5e" stroke-width="4"/>
+                <path d="M142,22 L108,54 L124,12 Z" fill="#9f1239" stroke="#f43f5e" stroke-width="4"/>
+                <path d="M80,16 L96,42 L64,42 Z" fill="#facc15" stroke="#fef08a" stroke-width="2"/>
+                <path d="M26,144 L40,56 L80,38 L120,56 L134,144 Z" fill="#140718" stroke="#f43f5e" stroke-width="5"/>
+                <circle cx="62" cy="78" r="8" fill="#f43f5e"/>
+                <circle cx="98" cy="78" r="8" fill="#f43f5e"/>
+                <circle cx="62" cy="78" r="3" fill="#fef08a"/>
+                <circle cx="98" cy="78" r="3" fill="#fef08a"/>
+                <path d="M56,112 L68,100 L80,114 L92,100 L104,112" stroke="#facc15" stroke-width="4.5" fill="none"/>
+              </svg>`
+      }
+    ];
+
+    // --- 3. 戦闘ロジック ---
+    function pickWeightedAction(enemyDef, isCharged) {
+      if (isCharged && enemyDef.chargedAction) {
+        return enemyDef.chargedAction;
+      }
+      const r = Math.random() * 100;
+      let acc = 0;
+      for (const a of enemyDef.actions) {
+        acc += a.prob;
+        if (r < acc) return a;
+      }
+      return enemyDef.actions[enemyDef.actions.length - 1];
+    }
+
+    function drawTwoCards(deck) {
+      if (deck.length <= 1) return [deck[0], deck[0]];
+      const i = Math.floor(Math.random() * deck.length);
+      let j = Math.floor(Math.random() * deck.length);
+      let tries = 0;
+      while ((j === i || (deck[j].id === deck[i].id && tries < 6)) && deck.length > 1) {
+        j = Math.floor(Math.random() * deck.length);
+        tries++;
+      }
+      if (j === i) j = (i + 1) % deck.length;
+      return [deck[i], deck[j]];
+    }
+
+    function drawTwoRewards() {
+      const pool = REWARD_POOL_IDS.map(id => CARD_LIBRARY[id]);
+      const i = Math.floor(Math.random() * pool.length);
+      let j = Math.floor(Math.random() * pool.length);
+      while (j === i) j = Math.floor(Math.random() * pool.length);
+      return [pool[i], pool[j]];
+    }
+
+    function resolveTurnPure(simState, card, intent) {
+      let playerHp = simState.playerHp;
+      let enemyHp = simState.enemyHp;
+      let enemyCharged = simState.enemyCharged;
+
+      let playerShield = 0;
+      let playerCounterMul = 0;
+      let enemyShield = (intent.type === 'guard') ? intent.shield : 0;
+
+      const log = {
+        playerDmg: 0,
+        playerBlockedByEnemy: false,
+        playerPierced: false,
+        playerHeal: 0,
+        playerVampHeal: 0,
+        playerShieldGain: 0,
+        enemyActualDmg: 0,
+        enemyBlocked: 0,
+        enemyVampHeal: 0,
+        counterDmg: 0,
+        counterWhiff: false
+      };
+
+      // プレイヤー行動
+      if (card) {
+        const fx = card.effect;
+        if (fx.shield) {
+          playerShield += fx.shield;
+          log.playerShieldGain = fx.shield;
+          if (fx.counterMul) playerCounterMul = fx.counterMul;
+        }
+        if (fx.heal) {
+          const before = playerHp;
+          playerHp = Math.min(PLAYER_MAX_HP, playerHp + fx.heal);
+          log.playerHeal = playerHp - before;
+        }
+        if (fx.dmg) {
+          let dmg = fx.dmg;
+          if (fx.pierce) {
+            if (enemyShield > 0) log.playerPierced = true;
+          } else if (enemyShield > 0) {
+            const blk = Math.min(enemyShield, dmg);
+            enemyShield -= blk;
+            dmg -= blk;
+            if (blk > 0 && dmg === 0) log.playerBlockedByEnemy = true;
+          }
+          const actual = Math.min(enemyHp, dmg);
+          enemyHp -= actual;
+          log.playerDmg = actual;
+
+          if (fx.vamp && actual > 0) {
+            const before = playerHp;
+            playerHp = Math.min(PLAYER_MAX_HP, playerHp + actual);
+            log.playerVampHeal = playerHp - before;
+          }
+        }
+      }
+
+      if (enemyHp <= 0) {
+        return {
+          playerHp, enemyHp: 0, enemyCharged: false,
+          enemyDefeated: true, playerDefeated: false, log
+        };
+      }
+
+      // 敵行動
+      if (!intent.isAttack) {
+        if (playerCounterMul > 0) log.counterWhiff = true;
+        if (intent.type === 'charge') enemyCharged = true;
+      } else {
+        if (enemyCharged) enemyCharged = false;
+        let dmg = intent.dmg;
+        let blocked = 0;
+        if (playerShield > 0) {
+          blocked = Math.min(playerShield, dmg);
+          playerShield -= blocked;
+          dmg -= blocked;
+        }
+        log.enemyBlocked = blocked;
+
+        const actualHpDmg = Math.min(playerHp, dmg);
+        playerHp -= actualHpDmg;
+        log.enemyActualDmg = actualHpDmg;
+
+        if (intent.type === 'vamp' && actualHpDmg > 0) {
+          const before = enemyHp;
+          enemyHp = Math.min(simState.enemyMaxHp, enemyHp + actualHpDmg);
+          log.enemyVampHeal = enemyHp - before;
+        }
+
+        if (playerCounterMul > 0 && blocked > 0) {
+          const counterDmg = Math.ceil(blocked * playerCounterMul);
+          enemyHp = Math.max(0, enemyHp - counterDmg);
+          log.counterDmg = counterDmg;
+        }
+      }
+
+      return {
+        playerHp,
+        enemyHp,
+        enemyCharged,
+        enemyDefeated: enemyHp <= 0,
+        playerDefeated: playerHp <= 0,
+        log
+      };
+    }
+
+    // --- 4. ゲーム状態管理 & DOM参照 ---
+    const state = {
+      mode: 'title',
+      waveIndex: 0,
+      playerHp: PLAYER_MAX_HP,
+      playerShield: 0,
+      enemyHp: 18,
+      enemyMaxHp: 18,
+      enemyShield: 0,
+      enemyCharged: false,
+      enemyIntent: null,
+      deck: [],
+      leftCard: null,
+      rightCard: null,
+      timerRaf: null,
+      timerStart: 0,
+      timerDuration: 1000,
+      timerRemainOnPause: 0,
+      timerOnTimeout: null,
+      isPaused: false,
+      lastTickBucket: 10,
+      fastestMs: Infinity,
+      totalTurns: 0,
+      stagesCleared: 0,
+      canInteract: false,
+      timeouts: []
+    };
+
+    const dom = {
+      container: document.getElementById('gameContainer'),
+      dungeonBg: document.getElementById('dungeonBg'),
+      stageBadge: document.getElementById('stageBadge'),
+      phaseBadge: document.getElementById('phaseBadge'),
+      timerLabel: document.getElementById('timerLabel'),
+      timerText: document.getElementById('timerText'),
+      timerBar: document.getElementById('timerBar'),
+      leftCardBtn: document.getElementById('leftCardBtn'),
+      rightCardBtn: document.getElementById('rightCardBtn'),
+      leftRewardBadge: document.getElementById('leftRewardBadge'),
+      rightRewardBadge: document.getElementById('rightRewardBadge'),
+      rewardHeaderBox: document.getElementById('rewardHeaderBox'),
+      enemyIntentBox: document.getElementById('enemyIntentBox'),
+      enemyIntentTag: document.getElementById('enemyIntentTag'),
+      enemyIntentIcon: document.getElementById('enemyIntentIcon'),
+      enemyIntentText: document.getElementById('enemyIntentText'),
+      enemyIntentSub: document.getElementById('enemyIntentSub'),
+      enemySpriteWrap: document.getElementById('enemySpriteWrap'),
+      enemySprite: document.getElementById('enemySprite'),
+      bossBadge: document.getElementById('bossBadge'),
+      enemyDefeatOverlay: document.getElementById('enemyDefeatOverlay'),
+      enemyName: document.getElementById('enemyName'),
+      enemyChargeBadge: document.getElementById('enemyChargeBadge'),
+      enemyHpText: document.getElementById('enemyHpText'),
+      enemyHpBar: document.getElementById('enemyHpBar'),
+      enemyShieldBadge: document.getElementById('enemyShieldBadge'),
+      enemyShieldVal: document.getElementById('enemyShieldVal'),
+      fxLayer: document.getElementById('fxLayer'),
+      centerBannerLayer: document.getElementById('centerBannerLayer'),
+      playerHpText: document.getElementById('playerHpText'),
+      playerHpBar: document.getElementById('playerHpBar'),
+      playerShieldBadge: document.getElementById('playerShieldBadge'),
+      playerShieldVal: document.getElementById('playerShieldVal'),
+      deckCountText: document.getElementById('deckCountText'),
+      miniLog: document.getElementById('miniLog'),
+      titleOverlay: document.getElementById('titleOverlay'),
+      gameOverOverlay: document.getElementById('gameOverOverlay'),
+      gameClearOverlay: document.getElementById('gameClearOverlay'),
+      startBtn: document.getElementById('startBtn'),
+      retryBtn: document.getElementById('retryBtn'),
+      clearRetryBtn: document.getElementById('clearRetryBtn'),
+      muteBtn: document.getElementById('muteBtn'),
+      muteIcon: document.getElementById('muteIcon'),
+      deckBtn: document.getElementById('deckBtn'),
+      deckModal: document.getElementById('deckModal'),
+      closeDeckBtn: document.getElementById('closeDeckBtn'),
+      deckListGrid: document.getElementById('deckListGrid'),
+      modalDeckCount: document.getElementById('modalDeckCount'),
+      damageFlash: document.getElementById('damageFlash'),
+      healFlash: document.getElementById('healFlash'),
+      shieldFlash: document.getElementById('shieldFlash'),
+      parryFlash: document.getElementById('parryFlash'),
+      statStages: document.getElementById('statStages'),
+      statTurns: document.getElementById('statTurns'),
+      statFastest: document.getElementById('statFastest'),
+      clearHp: document.getElementById('clearHp'),
+      clearTurns: document.getElementById('clearTurns'),
+      clearFastest: document.getElementById('clearFastest'),
+      clearDeckCount: document.getElementById('clearDeckCount'),
+      clearDeckGrid: document.getElementById('clearDeckGrid')
+    };
+
+    // --- タイマー・演出ユーティリティ ---
+    function schedule(fn, ms) {
+      const id = setTimeout(() => {
+        state.timeouts = state.timeouts.filter(t => t !== id);
+        fn();
+      }, ms);
+      state.timeouts.push(id);
+      return id;
+    }
+
+    function clearAllScheduled() {
+      state.timeouts.forEach(id => clearTimeout(id));
+      state.timeouts = [];
+    }
+
+    function stopTimer() {
+      if (state.timerRaf !== null) {
+        cancelAnimationFrame(state.timerRaf);
+        state.timerRaf = null;
+      }
+      dom.timerBar.classList.remove('timer-danger');
+      dom.timerText.classList.remove('timer-danger');
+    }
+
+    function resetTimerDisplay() {
+      dom.timerText.textContent = '1.00s';
+      dom.timerBar.style.width = '100%';
+      dom.timerBar.className = 'h-full rounded-full bg-gradient-to-r from-cyan-400 to-sky-300 transition-none';
+      dom.timerText.className = 'font-tech text-xl sm:text-3xl font-black text-white tabular-nums drop-shadow-[0_0_12px_rgba(34,211,238,0.8)]';
+    }
+
+    function startTimer(onTimeout, durationMs = 1000) {
+      stopTimer();
+      state.timerDuration = durationMs;
+      state.timerStart = performance.now();
+      state.timerOnTimeout = onTimeout;
+      state.lastTickBucket = Math.floor(durationMs / 100);
+
+      function loop(now) {
+        const elapsed = now - state.timerStart;
+        const remain = Math.max(0, state.timerDuration - elapsed);
+        const ratio = remain / 1000;
+
+        dom.timerText.textContent = `${(remain / 1000).toFixed(2)}s`;
+        dom.timerBar.style.width = `${Math.min(100, ratio * 100)}%`;
+
+        if (ratio <= 0.3) {
+          dom.timerBar.className = 'h-full rounded-full bg-gradient-to-r from-rose-600 to-red-400 timer-danger';
+          dom.timerText.className = 'font-tech text-xl sm:text-3xl font-black text-rose-400 tabular-nums drop-shadow-[0_0_14px_rgba(244,63,94,0.9)] timer-danger';
+        } else if (ratio <= 0.6) {
+          dom.timerBar.className = 'h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-300';
+          dom.timerText.className = 'font-tech text-xl sm:text-3xl font-black text-yellow-300 tabular-nums drop-shadow-[0_0_12px_rgba(250,204,21,0.8)]';
+        }
+
+        const bucket = Math.floor(remain / 100);
+        if (remain < 550 && bucket < state.lastTickBucket && remain > 0) {
+          state.lastTickBucket = bucket;
+          Sound.tick();
+        }
+
+        if (remain <= 0) {
+          stopTimer();
+          state.timerOnTimeout = null;
+          onTimeout();
+          return;
+        }
+        state.timerRaf = requestAnimationFrame(loop);
+      }
+      state.timerRaf = requestAnimationFrame(loop);
+    }
+
+    function flashScreen(type) {
+      const el = type === 'damage' ? dom.damageFlash
+               : type === 'heal' ? dom.healFlash
+               : type === 'parry' ? dom.parryFlash
+               : dom.shieldFlash;
+      el.style.opacity = '1';
+      setTimeout(() => { el.style.opacity = '0'; }, 160);
+    }
+
+    function triggerShake() {
+      dom.container.classList.remove('shake-active');
+      void dom.container.offsetWidth;
+      dom.container.classList.add('shake-active');
+    }
+
+    function showSlashFX(variant = 'red') {
+      const s = document.createElement('div');
+      s.className = 'slash-effect' + (variant === 'gold' ? ' slash-gold' : variant === 'purple' ? ' slash-purple' : '');
+      dom.fxLayer.appendChild(s);
+      setTimeout(() => s.remove(), 280);
+    }
+
+    function showFloatingText(text, colorClass = 'text-white', offsetY = 0) {
+      const el = document.createElement('div');
+      el.className = `damage-number absolute left-1/2 font-tech text-lg sm:text-3xl font-black ${colorClass} drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] whitespace-nowrap z-50`;
+      el.style.top = `calc(50% + ${offsetY}px)`;
+      el.textContent = text;
+      dom.fxLayer.appendChild(el);
+      setTimeout(() => el.remove(), 800);
+    }
+
+    function showBanner(text, colorClass = 'text-yellow-300 border-yellow-400/80') {
+      const el = document.createElement('div');
+      el.className = `center-banner absolute left-1/2 top-1/2 px-5 py-2.5 rounded-2xl bg-slate-950/92 border-2 text-lg sm:text-2xl font-black shadow-2xl whitespace-nowrap ${colorClass}`;
+      el.textContent = text;
+      dom.centerBannerLayer.appendChild(el);
+      setTimeout(() => el.remove(), 700);
+    }
+
+    function getCardThemeClass(type) {
+      if (type === 'attack') return 'card-attack';
+      if (type === 'shield') return 'card-shield';
+      if (type === 'heal') return 'card-heal';
+      if (type === 'counter') return 'card-counter';
+      if (type === 'vamp') return 'card-vamp';
+      if (type === 'pierce') return 'card-pierce';
+      if (type === 'hybrid') return 'card-hybrid';
+      return 'card-attack';
+    }
+
+    function getCardBadgeClass(type) {
+      if (type === 'attack') return 'bg-rose-600 text-white';
+      if (type === 'shield') return 'bg-blue-600 text-white';
+      if (type === 'heal') return 'bg-emerald-600 text-white';
+      if (type === 'counter') return 'bg-yellow-400 text-slate-950';
+      if (type === 'vamp') return 'bg-pink-600 text-white';
+      if (type === 'pierce') return 'bg-purple-500 text-white';
+      if (type === 'hybrid') return 'bg-teal-400 text-slate-950';
+      return 'bg-slate-600 text-white';
+    }
+
+    function renderCard(btnEl, card, isReward = false) {
+      btnEl.className = `action-card w-full min-h-[175px] sm:min-h-[245px] lg:min-h-[275px] rounded-2xl p-2.5 sm:p-4 flex flex-col items-center justify-between text-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${getCardThemeClass(card.type)} ${isReward ? 'card-reward-frame' : ''}`;
+      btnEl.innerHTML = `
+        <span class="px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-black tracking-wider ${getCardBadgeClass(card.type)}">${card.badge}</span>
+        <div class="text-4xl sm:text-5xl lg:text-6xl my-1 drop-shadow-lg">${card.icon}</div>
+        <div class="w-full">
+          <div class="text-sm sm:text-xl lg:text-2xl font-black text-white leading-tight mb-1">${card.name}</div>
+          <div class="text-[11px] sm:text-sm font-bold text-slate-100 bg-black/45 rounded-lg py-1 px-2 border border-white/10">${card.desc}</div>
+        </div>
+      `;
+    }
+
+    function setCardsEnabled(enabled) {
+      state.canInteract = enabled;
+      dom.leftCardBtn.disabled = !enabled;
+      dom.rightCardBtn.disabled = !enabled;
+    }
+
+    function updateUI() {
+      const enemyDef = ENEMIES[state.waveIndex];
+      const pPct = Math.max(0, Math.min(100, (state.playerHp / PLAYER_MAX_HP) * 100));
+      dom.playerHpText.textContent = `${state.playerHp}/${PLAYER_MAX_HP}`;
+      dom.playerHpBar.style.width = `${pPct}%`;
+      if (state.playerShield > 0) {
+        dom.playerShieldBadge.classList.remove('hidden');
+        dom.playerShieldVal.textContent = state.playerShield;
+      } else {
+        dom.playerShieldBadge.classList.add('hidden');
+      }
+
+      if (enemyDef.isBoss) {
+        dom.stageBadge.textContent = `BOSS 10/10`;
+        dom.stageBadge.className = 'font-tech text-xs sm:text-sm font-black px-2.5 py-1 rounded-lg bg-rose-950/90 border border-rose-400 text-rose-200 shadow whitespace-nowrap';
+      } else {
+        dom.stageBadge.textContent = `WAVE ${enemyDef.wave}/10`;
+        dom.stageBadge.className = 'font-tech text-xs sm:text-sm font-black px-2.5 py-1 rounded-lg bg-slate-900/90 border border-cyan-500/50 text-cyan-300 shadow whitespace-nowrap';
+      }
+
+      dom.deckCountText.textContent = `${state.deck.length}枚`;
+      dom.enemyName.textContent = enemyDef.name;
+      const ePct = Math.max(0, Math.min(100, (state.enemyHp / state.enemyMaxHp) * 100));
+      dom.enemyHpText.textContent = `${state.enemyHp}/${state.enemyMaxHp}`;
+      dom.enemyHpBar.style.width = `${ePct}%`;
+
+      if (state.enemyShield > 0) {
+        dom.enemyShieldBadge.classList.remove('hidden');
+        dom.enemyShieldVal.textContent = state.enemyShield;
+      } else {
+        dom.enemyShieldBadge.classList.add('hidden');
+      }
+      if (state.enemyCharged) {
+        dom.enemyChargeBadge.classList.remove('hidden');
+      } else {
+        dom.enemyChargeBadge.classList.add('hidden');
+      }
+
+      if (state.enemyIntent) {
+        const intent = state.enemyIntent;
+        dom.enemyIntentTag.textContent = intent.tag;
+        dom.enemyIntentIcon.textContent = intent.icon;
+        dom.enemyIntentText.textContent = intent.label;
+        dom.enemyIntentSub.textContent = intent.sub;
+
+        if (intent.type === 'vamp') {
+          dom.enemyIntentTag.className = 'px-1.5 py-0.5 rounded text-[10px] font-black bg-pink-600 text-white tracking-wider';
+          dom.enemyIntentBox.className = 'mb-1.5 sm:mb-2 px-3 sm:px-4 py-1.5 rounded-xl bg-slate-950/92 border border-pink-500/75 shadow-[0_0_16px_rgba(236,72,153,0.35)] flex flex-col items-center gap-0.5 transition-all';
+          dom.enemyIntentText.className = 'text-xs sm:text-base font-black text-pink-200 whitespace-nowrap';
+        } else if (intent.type === 'guard') {
+          dom.enemyIntentTag.className = 'px-1.5 py-0.5 rounded text-[10px] font-black bg-blue-600 text-white tracking-wider';
+          dom.enemyIntentBox.className = 'mb-1.5 sm:mb-2 px-3 sm:px-4 py-1.5 rounded-xl bg-slate-950/92 border border-blue-500/75 shadow-[0_0_16px_rgba(59,130,246,0.35)] flex flex-col items-center gap-0.5 transition-all';
+          dom.enemyIntentText.className = 'text-xs sm:text-base font-black text-blue-200 whitespace-nowrap';
+        } else if (intent.type === 'charge') {
+          dom.enemyIntentTag.className = 'px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-500 text-slate-950 tracking-wider';
+          dom.enemyIntentBox.className = 'mb-1.5 sm:mb-2 px-3 sm:px-4 py-1.5 rounded-xl bg-slate-950/92 border border-amber-400/75 shadow-[0_0_16px_rgba(250,204,21,0.35)] flex flex-col items-center gap-0.5 transition-all';
+          dom.enemyIntentText.className = 'text-xs sm:text-base font-black text-amber-200 whitespace-nowrap';
+        } else {
+          dom.enemyIntentTag.className = 'px-1.5 py-0.5 rounded text-[10px] font-black bg-rose-600 text-white tracking-wider';
+          dom.enemyIntentBox.className = 'mb-1.5 sm:mb-2 px-3 sm:px-4 py-1.5 rounded-xl bg-slate-950/92 border border-rose-500/75 shadow-[0_0_16px_rgba(244,63,94,0.35)] flex flex-col items-center gap-0.5 transition-all';
+          dom.enemyIntentText.className = 'text-xs sm:text-base font-black text-rose-200 whitespace-nowrap';
+        }
+      }
+    }
+
+    // --- 5. ゲーム進行 ---
+    function startGame() {
+      Sound.init();
+      Sound.select();
+      stopTimer();
+      clearAllScheduled();
+
+      state.isPaused = false;
+      state.waveIndex = 0;
+      state.stagesCleared = 0;
+      state.totalTurns = 0;
+      state.playerHp = PLAYER_MAX_HP;
+      state.playerShield = 0;
+      state.fastestMs = Infinity;
+      state.deck = STARTER_DECK_IDS.map(id => CARD_LIBRARY[id]);
+
+      dom.titleOverlay.classList.add('hidden');
+      dom.gameOverOverlay.classList.add('hidden');
+      dom.gameClearOverlay.classList.add('hidden');
+      dom.deckModal.classList.add('hidden');
+
+      setupWave(0);
+    }
+
+    function setupWave(waveIdx) {
+      stopTimer();
+      clearAllScheduled();
+
+      state.waveIndex = waveIdx;
+      const enemyDef = ENEMIES[waveIdx];
+      state.enemyHp = enemyDef.hp;
+      state.enemyMaxHp = enemyDef.hp;
+      state.enemyShield = 0;
+      state.enemyCharged = false;
+      state.playerShield = 0;
+
+      dom.dungeonBg.classList.remove('reward-theme', 'boss-theme');
+      dom.enemySpriteWrap.classList.remove('boss-aura');
+      dom.bossBadge.classList.add('hidden');
+      if (enemyDef.isBoss) {
+        dom.dungeonBg.classList.add('boss-theme');
+        dom.enemySpriteWrap.classList.add('boss-aura');
+        dom.bossBadge.classList.remove('hidden');
+        Sound.bossAppear();
+        showBanner('FINAL BOSS 出現！', 'text-rose-400 border-rose-500');
+      }
+
+      dom.enemySprite.classList.remove('enemy-defeated');
+      dom.enemyDefeatOverlay.classList.add('hidden');
+      dom.rewardHeaderBox.classList.add('hidden');
+      dom.leftRewardBadge.classList.add('hidden');
+      dom.rightRewardBadge.classList.add('hidden');
+      dom.enemyIntentBox.classList.remove('hidden');
+
+      dom.enemySprite.innerHTML = enemyDef.svg;
+      dom.phaseBadge.textContent = enemyDef.isBoss ? 'BOSS' : 'BATTLE';
+      dom.phaseBadge.className = 'text-[11px] sm:text-xs font-black px-2 py-1 rounded-lg bg-rose-950/90 text-rose-300 border border-rose-500/40 whitespace-nowrap';
+
+      state.enemyIntent = pickWeightedAction(enemyDef, false);
+      updateUI();
+
+      beginPlayerTurn();
+    }
+
+    function beginPlayerTurn() {
+      state.mode = 'player_turn';
+      state.totalTurns++;
+      state.playerShield = 0;
+      state.enemyShield = (state.enemyIntent.type === 'guard') ? state.enemyIntent.shield : 0;
+
+      const [c1, c2] = drawTwoCards(state.deck);
+      state.leftCard = c1;
+      state.rightCard = c2;
+      renderCard(dom.leftCardBtn, c1, false);
+      renderCard(dom.rightCardBtn, c2, false);
+      setCardsEnabled(true);
+
+      dom.timerLabel.textContent = 'DECISION TIME';
+      dom.miniLog.textContent = `敵の行動: ${state.enemyIntent.label} — 1秒以内に選択！`;
+      updateUI();
+      resetTimerDisplay();
+
+      startTimer(() => {
+        if (state.mode !== 'player_turn') return;
+        setCardsEnabled(false);
+        Sound.timeout();
+        dom.miniLog.textContent = 'TIME UP! 行動失敗…';
+        showBanner('TIME UP! 行動失敗', 'text-rose-400 border-rose-500');
+        executeTurnVisuals(null, null);
+      }, 1000);
+    }
+
+    function handleCardChoice(side) {
+      if (!state.canInteract || state.isPaused) return;
+      if (state.mode !== 'player_turn' && state.mode !== 'reward') return;
+
+      const elapsed = performance.now() - state.timerStart;
+      const reactionMs = Math.max(1, Math.round((1000 - state.timerDuration) + elapsed));
+      stopTimer();
+      state.timerOnTimeout = null;
+      setCardsEnabled(false);
+      Sound.select();
+
+      const chosen = side === 'left' ? state.leftCard : state.rightCard;
+
+      if (state.mode === 'player_turn') {
+        if (reactionMs < state.fastestMs) state.fastestMs = reactionMs;
+        executeTurnVisuals(chosen, reactionMs);
+      } else if (state.mode === 'reward') {
+        state.deck.push(chosen);
+        updateUI();
+        dom.miniLog.textContent = `報酬獲得！『${chosen.name}』をデッキに追加しました`;
+        showBanner(`+ ${chosen.name} 追加！`, 'text-yellow-300 border-yellow-400');
+        state.mode = 'waiting';
+        schedule(() => setupWave(state.waveIndex + 1), 650);
+      }
+    }
+
+    function executeTurnVisuals(card, reactionMs) {
+      state.mode = 'resolving';
+      const simState = {
+        playerHp: state.playerHp,
+        enemyHp: state.enemyHp,
+        enemyMaxHp: state.enemyMaxHp,
+        enemyCharged: state.enemyCharged
+      };
+      const intent = state.enemyIntent;
+      const res = resolveTurnPure(simState, card, intent);
+      const lg = res.log;
+
+      // 1) プレイヤー行動の演出
+      if (card) {
+        dom.miniLog.textContent = `${card.name} を発動！ (${reactionMs}ms)`;
+        if (lg.playerShieldGain > 0) {
+          state.playerShield = lg.playerShieldGain;
+          Sound.shield();
+          flashScreen(card.effect.counterMul ? 'parry' : 'shield');
+          showFloatingText(card.effect.counterMul ? `盾+${lg.playerShieldGain} / ${card.effect.counterMul}倍反撃` : `シールド +${lg.playerShieldGain}`, card.effect.counterMul ? 'text-yellow-300' : 'text-blue-300', -10);
+        }
+        if (lg.playerHeal > 0) {
+          Sound.heal();
+          flashScreen('heal');
+          showFloatingText(`+${lg.playerHeal} HP`, 'text-emerald-300', 18);
+        }
+        if (card.effect.dmg) {
+          if (card.effect.pierce) {
+            Sound.pierce();
+            showSlashFX('purple');
+            if (lg.playerPierced) showFloatingText('貫通 BREAK!', 'text-purple-300', -38);
+          } else {
+            Sound.slash();
+            showSlashFX('red');
+          }
+          triggerShake();
+          dom.enemySpriteWrap.classList.remove('enemy-hit-anim');
+          void dom.enemySpriteWrap.offsetWidth;
+          dom.enemySpriteWrap.classList.add('enemy-hit-anim');
+          showFloatingText(
+            lg.playerDmg > 0 ? `-${lg.playerDmg}` : 'BLOCKED',
+            lg.playerDmg > 0 ? 'text-rose-400' : 'text-blue-300'
+          );
+          if (lg.playerVampHeal > 0) {
+            flashScreen('heal');
+            schedule(() => showFloatingText(`吸収 +${lg.playerVampHeal} HP`, 'text-pink-300', -34), 120);
+          }
+        }
+      }
+
+      if (res.enemyDefeated && lg.counterDmg === 0) {
+        state.playerHp = res.playerHp;
+        state.enemyHp = 0;
+        state.enemyCharged = false;
+        state.playerShield = 0;
+        state.enemyShield = 0;
+        updateUI();
+        handleEnemyDefeated();
+        return;
+      }
+
+      // 2) 敵行動の演出
+      schedule(() => {
+        if (!intent.isAttack) {
+          if (lg.counterWhiff) {
+            Sound.whiff();
+            showFloatingText('反撃なし', 'text-slate-400');
+          }
+          if (intent.type === 'charge') {
+            Sound.shield();
+            showFloatingText('敵チャージ完了！', 'text-amber-300', -28);
+            dom.miniLog.textContent = '敵は力を溜めた！次は強撃が来る！';
+          } else if (intent.type === 'guard') {
+            Sound.shield();
+            showFloatingText('敵は防御態勢', 'text-blue-300', -28);
+          }
+        } else {
+          if (lg.enemyActualDmg > 0) {
+            Sound.enemyHit();
+            flashScreen('damage');
+            triggerShake();
+            showFloatingText(lg.enemyBlocked > 0 ? `貫通 -${lg.enemyActualDmg}` : `被ダメ -${lg.enemyActualDmg}`, 'text-rose-500');
+            if (lg.enemyVampHeal > 0) {
+              schedule(() => showFloatingText(`敵回復 +${lg.enemyVampHeal}`, 'text-pink-400', -36), 120);
+            }
+          } else {
+            Sound.shield();
+            flashScreen('shield');
+            showFloatingText(intent.type === 'vamp' ? '完全防御！吸収阻止' : '完全防御！', 'text-cyan-300');
+          }
+
+          if (lg.counterDmg > 0) {
+            Sound.parry();
+            flashScreen('parry');
+            showSlashFX('gold');
+            triggerShake();
+            dom.enemySpriteWrap.classList.remove('enemy-hit-anim');
+            void dom.enemySpriteWrap.offsetWidth;
+            dom.enemySpriteWrap.classList.add('enemy-hit-anim');
+            showBanner(`反撃 ${lg.counterDmg}！`, 'text-yellow-300 border-yellow-400');
+            schedule(() => showFloatingText(`反撃 -${lg.counterDmg}`, 'text-yellow-300', -44), 100);
+            dom.miniLog.textContent = `${lg.enemyBlocked} ブロック！${lg.counterDmg} 反撃${lg.enemyActualDmg > 0 ? `（${lg.enemyActualDmg} 貫通）` : ''}`;
+          }
+        }
+
+        state.playerHp = res.playerHp;
+        state.enemyHp = res.enemyHp;
+        state.enemyCharged = res.enemyCharged;
+        state.playerShield = 0;
+        state.enemyShield = 0;
+        updateUI();
+
+        if (res.playerDefeated) {
+          triggerGameOver();
+          return;
+        }
+        if (res.enemyDefeated) {
+          handleEnemyDefeated();
+          return;
+        }
+
+        const enemyDef = ENEMIES[state.waveIndex];
+        state.enemyIntent = pickWeightedAction(enemyDef, state.enemyCharged);
+        updateUI();
+        resetTimerDisplay();
+        schedule(() => beginPlayerTurn(), 520);
+      }, 400);
+    }
+
+    function handleEnemyDefeated() {
+      stopTimer();
+      setCardsEnabled(false);
+      state.stagesCleared++;
+
+      dom.enemySprite.classList.add('enemy-defeated');
+      dom.enemyDefeatOverlay.classList.remove('hidden');
+      dom.enemyIntentBox.classList.add('hidden');
+
+      if (state.waveIndex >= ENEMIES.length - 1) {
+        Sound.gameClear();
+        dom.miniLog.textContent = '深淵の魔王を撃破！！GAME CLEAR!!';
+        state.mode = 'clear';
+        schedule(() => showGameClear(), 900);
+        return;
+      }
+
+      Sound.victory();
+      dom.miniLog.textContent = `撃破！HPが +${VICTORY_HEAL} 回復！まもなく報酬選択！`;
+      state.mode = 'waiting';
+      schedule(() => beginRewardPhase(), 800);
+    }
+
+    function beginRewardPhase() {
+      state.mode = 'reward';
+      state.playerShield = 0;
+      state.playerHp = Math.min(PLAYER_MAX_HP, state.playerHp + VICTORY_HEAL);
+
+      dom.dungeonBg.classList.remove('boss-theme');
+      dom.dungeonBg.classList.add('reward-theme');
+      dom.enemySprite.classList.add('enemy-defeated');
+      dom.enemyDefeatOverlay.classList.remove('hidden');
+      dom.enemyIntentBox.classList.add('hidden');
+      dom.rewardHeaderBox.classList.remove('hidden');
+      dom.leftRewardBadge.classList.remove('hidden');
+      dom.rightRewardBadge.classList.remove('hidden');
+
+      dom.phaseBadge.textContent = 'REWARD';
+      dom.phaseBadge.className = 'text-[11px] sm:text-xs font-black px-2 py-1 rounded-lg bg-yellow-400 text-slate-950 border border-yellow-200 whitespace-nowrap';
+      dom.timerLabel.textContent = 'REWARD DRAFT (1.00s)';
+      dom.miniLog.textContent = '★ 勝利報酬 ★ 1秒以内に1枚選んでデッキに追加！';
+
+      const [r1, r2] = drawTwoRewards();
+      state.leftCard = r1;
+      state.rightCard = r2;
+      renderCard(dom.leftCardBtn, r1, true);
+      renderCard(dom.rightCardBtn, r2, true);
+      setCardsEnabled(true);
+      updateUI();
+      resetTimerDisplay();
+
+      startTimer(() => {
+        if (state.mode !== 'reward') return;
+        setCardsEnabled(false);
+        Sound.timeout();
+        dom.miniLog.textContent = '時間切れ！カード追加なしで次のWaveへ';
+        showBanner('時間切れ！カード追加なし', 'text-slate-300 border-slate-500');
+        state.mode = 'waiting';
+        schedule(() => setupWave(state.waveIndex + 1), 650);
+      }, 1000);
+    }
+
+    function triggerGameOver() {
+      stopTimer();
+      clearAllScheduled();
+      setCardsEnabled(false);
+      state.mode = 'gameover';
+      dom.statStages.textContent = `${state.stagesCleared}/10`;
+      dom.statTurns.textContent = state.totalTurns;
+      dom.statFastest.textContent = state.fastestMs === Infinity ? '--' : `${state.fastestMs}ms`;
+      dom.gameOverOverlay.classList.remove('hidden');
+    }
+
+    function showGameClear() {
+      stopTimer();
+      clearAllScheduled();
+      setCardsEnabled(false);
+      dom.clearHp.textContent = `${state.playerHp}/${PLAYER_MAX_HP}`;
+      dom.clearTurns.textContent = state.totalTurns;
+      dom.clearFastest.textContent = state.fastestMs === Infinity ? '--' : `${state.fastestMs}ms`;
+      dom.clearDeckCount.textContent = state.deck.length;
+      dom.clearDeckGrid.innerHTML = state.deck.map(c => `
+        <div class="rounded-lg p-1.5 border border-white/15 flex items-center gap-1.5 text-left ${getCardThemeClass(c.type)}">
+          <span class="text-lg">${c.icon}</span>
+          <div class="min-w-0">
+            <div class="text-[11px] font-black text-white truncate">${c.name}</div>
+            <div class="text-[9px] text-slate-200 truncate">${c.desc}</div>
+          </div>
+        </div>
+      `).join('');
+      dom.gameClearOverlay.classList.remove('hidden');
+    }
+
+    // --- デッキ確認モーダル（一時停止対応） ---
+    function openDeckModal() {
+      if (state.mode === 'title' || state.mode === 'gameover' || state.mode === 'clear') return;
+      if (state.isPaused) return;
+
+      state.isPaused = true;
+      if (state.timerRaf !== null) {
+        const elapsed = performance.now() - state.timerStart;
+        state.timerRemainOnPause = Math.max(50, state.timerDuration - elapsed);
+        stopTimer();
+      } else {
+        state.timerRemainOnPause = 0;
+      }
+
+      dom.modalDeckCount.textContent = state.deck.length;
+      dom.deckListGrid.innerHTML = state.deck.map(c => `
+        <div class="rounded-xl p-2.5 border border-white/15 flex items-center gap-2.5 ${getCardThemeClass(c.type)}">
+          <span class="text-2xl">${c.icon}</span>
+          <div class="min-w-0">
+            <div class="text-sm font-black text-white truncate">${c.name}</div>
+            <div class="text-xs text-slate-200">${c.desc}</div>
+          </div>
+        </div>
+      `).join('');
+      dom.deckModal.classList.remove('hidden');
+    }
+
+    function closeDeckModal() {
+      if (!state.isPaused) return;
+      dom.deckModal.classList.add('hidden');
+      state.isPaused = false;
+      if (state.timerRemainOnPause > 0 && state.timerOnTimeout && (state.mode === 'player_turn' || state.mode === 'reward')) {
+        const remain = state.timerRemainOnPause;
+        state.timerRemainOnPause = 0;
+        startTimer(state.timerOnTimeout, remain);
+      }
+    }
+
+    // --- イベントリスナー ---
+    window.addEventListener('pointerdown', () => Sound.init(), { once: true, passive: true });
+
+    dom.startBtn.addEventListener('click', startGame);
+    dom.retryBtn.addEventListener('click', startGame);
+    dom.clearRetryBtn.addEventListener('click', startGame);
+
+    dom.leftCardBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      handleCardChoice('left');
+    });
+    dom.rightCardBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      handleCardChoice('right');
+    });
+
+    dom.muteBtn.addEventListener('click', () => {
+      Sound.muted = !Sound.muted;
+      dom.muteIcon.textContent = Sound.muted ? '🔇' : '🔊';
+    });
+
+    dom.deckBtn.addEventListener('click', openDeckModal);
+    dom.closeDeckBtn.addEventListener('click', closeDeckModal);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat || state.isPaused) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        handleCardChoice('left');
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        handleCardChoice('right');
+      }
+    });
+  </script>
+</body>
+</html>
